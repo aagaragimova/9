@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Grammar Jump</title>
+
+<style>
+body {
+  margin: 0;
+  overflow: hidden;
+  font-family: Arial;
+  background: #transparent;
+}
+
+#game {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+}
+
+#hud {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  font-size: 20px;
+  color: white;
+  font-weight: bold;
+  z-index: 10;
+}
+
+/* 🧍 СТИВ */
+#player {
+  position: absolute;
+  width: 170px;
+  height: 170px;
+  background: url('https://i.ibb.co/hx2jcKcx/2.png') no-repeat center/contain;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 50px;
+  transition: all 0.4s;
+}
+
+/* 🟫 БЛОКИ */
+.platform {
+  position: absolute;
+  width: 420px;
+  height: 190px;
+  background: url('https://i.ibb.co/8gS4dprM/1.png') no-repeat center/contain;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  padding-bottom: 22px;
+  font-weight: bold;
+  font-size: 32px;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.3s, opacity 0.3s, bottom 0.6s ease-out;
+  color: black;
+  transform: translateX(-50%);
+}
+
+.explode {
+  transform: translateX(-50%) scale(1.5);
+  opacity: 0;
+}
+
+#winScreen, #gameOver {
+  position: absolute;
+  top: 40%;
+  width: 100%;
+  text-align: center;
+  font-size: 40px;
+  color: white;
+  display: none;
+  z-index: 10;
+}
+
+button {
+  padding: 10px 20px;
+  font-size: 20px;
+  margin-top: 20px;
+  cursor: pointer;
+}
+
+.confetti {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  z-index: 5;
+  pointer-events: none;
+}
+</style>
+</head>
+
+<body>
+
+<div id="game">
+  <div id="hud">Correct: 0 / 10</div>
+  <div id="player"></div>
+
+  <div id="winScreen">
+    🎉 Well done! 🎉<br>
+    <button onclick="restart()">Start Again</button>
+  </div>
+
+  <div id="gameOver">
+    💀 Game Over 💀<br>
+    <button onclick="restart()">Start Again</button>
+  </div>
+</div>
+
+<script>
+
+const verbs = [
+  { correct: "goes", wrong: ["goees", "going"] },
+  { correct: "eats", wrong: ["eates", "eating"] },
+  { correct: "drinks", wrong: ["drinkes", "drinking"] },
+  { correct: "plays", wrong: ["playes", "playing"] },
+  { correct: "reads", wrong: ["reades", "reading"] },
+  { correct: "writes", wrong: ["writs", "writing"] },
+  { correct: "runs", wrong: ["runes", "running"] },
+  { correct: "speaks", wrong: ["speakes", "speaking"] },
+  { correct: "listens", wrong: ["listenes", "listening"] },
+  { correct: "watches", wrong: ["watche", "watching"] }
+];
+
+const player = document.getElementById("player");
+const game = document.getElementById("game");
+const hud = document.getElementById("hud");
+
+let correctCount = 0;
+let currentPlatform = null;
+
+function updateHUD() {
+  hud.innerText = `Correct: ${correctCount} / 10`;
+}
+
+function gameOver() {
+  document.getElementById("gameOver").style.display = "block";
+}
+
+/* 🎆 САЛЮТ */
+function createConfetti() {
+  for (let i = 0; i < 80; i++) {
+    let conf = document.createElement("div");
+    conf.className = "confetti";
+
+    conf.style.left = "50vw";
+    conf.style.top = "50vh";
+
+    let angle = Math.random() * 2 * Math.PI;
+    let distance = 100 + Math.random() * 300;
+
+    let x = Math.cos(angle) * distance;
+    let y = Math.sin(angle) * distance;
+
+    conf.style.background = `hsl(${Math.random() * 360}, 100%, 50%)`;
+    conf.style.transition = "transform 1.2s ease-out, opacity 1.2s";
+
+    document.body.appendChild(conf);
+
+    setTimeout(() => {
+      conf.style.transform =
+        `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`;
+      conf.style.opacity = "0";
+    }, 10);
+
+    setTimeout(() => conf.remove(), 1500);
+  }
+}
+
+/* 🟫 ПЛАТФОРМЫ — ПРАВИЛЬНЫЙ ЦЕНТР */
+function createPlatforms() {
+  let set = verbs[Math.floor(Math.random() * verbs.length)];
+  let answers = [set.correct, ...set.wrong];
+  answers.sort(() => Math.random() - 0.5);
+
+  let positions = [-35, 0, 35]; // вокруг центра
+
+  answers.forEach((word, i) => {
+    let div = document.createElement("div");
+    div.className = "platform";
+    div.innerText = word;
+
+    div.style.left = `calc(50% + ${positions[i]}%)`;
+    div.style.bottom = "800px";
+
+    div.onclick = () => chooseAnswer(div, word === set.correct);
+
+    game.appendChild(div);
+
+    setTimeout(() => {
+      div.style.bottom = "350px";
+    }, 50);
+  });
+}
+
+/* 🧍 СТИВ НА ПЛАТФОРМУ */
+function placePlayerOnPlatform(platform) {
+  let rect = platform.getBoundingClientRect();
+  let gameRect = game.getBoundingClientRect();
+
+  let x = rect.left - gameRect.left + rect.width / 2;
+  let y = game.offsetHeight - (rect.top - gameRect.top) - 130;
+
+  player.style.left = x + "px";
+  player.style.bottom = y + "px";
+}
+
+function chooseAnswer(element, isCorrect) {
+
+  if (!isCorrect) {
+    correctCount--;
+    if (correctCount < 0) gameOver();
+    updateHUD();
+    return;
+  }
+
+  correctCount++;
+  updateHUD();
+
+  if (correctCount >= 10) {
+    document.getElementById("winScreen").style.display = "block";
+    createConfetti();
+    return;
+  }
+
+  placePlayerOnPlatform(element);
+  currentPlatform = element;
+
+  document.querySelectorAll(".platform").forEach(p => {
+    if (p !== element) {
+      p.classList.add("explode");
+      setTimeout(() => p.remove(), 300);
+    }
+  });
+
+  setTimeout(() => {
+    let shift = 200;
+
+    document.querySelectorAll(".platform").forEach(p => {
+      let current = parseInt(p.style.bottom);
+      p.style.bottom = (current - shift) + "px";
+    });
+
+    createPlatforms();
+
+    setTimeout(() => {
+      placePlayerOnPlatform(currentPlatform);
+    }, 650);
+
+  }, 400);
+}
+
+function restart() {
+  document.getElementById("winScreen").style.display = "none";
+  document.getElementById("gameOver").style.display = "none";
+
+  document.querySelectorAll(".platform").forEach(p => p.remove());
+  document.querySelectorAll(".confetti").forEach(c => c.remove());
+
+  player.style.left = "50%";
+  player.style.transform = "translateX(-50%)";
+  player.style.bottom = "50px";
+
+  correctCount = 0;
+  currentPlatform = null;
+
+  updateHUD();
+  createPlatforms();
+}
+
+updateHUD();
+createPlatforms();
+
+</script>
+
+</body>
+</html>
